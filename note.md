@@ -6,15 +6,13 @@ You shall make sure that device remember its own id (serial) and API.
 
 ## EF Core Migrations
 
-### Where Do I Run?
-
-Run from solution directory
-
 ### Add Migration
 
 ```bash
 dotnet ef migrations add {name} --project Atrioc.Infrastructure --startup-project Atrioc.Api --output-dir Migrations
 ```
+
+> Run from solution directory
 
 ### Update Database
 
@@ -22,8 +20,28 @@ dotnet ef migrations add {name} --project Atrioc.Infrastructure --startup-projec
 dotnet ef database update --project Atrioc.Infrastructure --startup-project Atrioc.Api
 ```
 
+> Run from solution directory
+
 ### Remove Migration
 
 ```bash
 dotnet ef migrations remove --project Atrioc.Infrastructure --startup-project Atrioc.Api
+```
+
+> Run from solution directory
+
+## Secrets
+
+### Init Local Secrets Storage
+
+```bash
+dotnet user-secrets init
+```
+
+> Run from API project level
+
+### Add Secret
+
+```bash
+dotnet user-secrets set "Key" "Value"
 ```
