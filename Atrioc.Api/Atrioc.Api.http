@@ -1,0 +1,11 @@
+GET {{HostAddress}}/api/device
+
+###
+
+### Invalid request - missing required field
+PUT {{HostAddress}}/api/device/bind/8d8c0839-5c8f-4f0a-97b5-2a4b2ff2e631
+Content-Type: application/json
+
+{
+    "wrongField": "someValue"
+}
