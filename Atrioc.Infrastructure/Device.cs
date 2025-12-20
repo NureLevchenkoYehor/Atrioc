@@ -4,12 +4,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Atrioc.Infrastructure;
 
 [Table("devices")]
-public class Device
+public class Device : BaseEntity
 {
-    [Column("id")]
-    public int Id { get; set; }
     [Column("api_key")]
-    public required string ApiKey { get; set; }
+    public string ApiKey { get; set; } = null!;
     [Column("serial_number")]
     public required string SerialNumber { get; set; }
     [Column("location")]
@@ -22,8 +20,10 @@ public class Device
     public DateTimeOffset? LastSeen { get; set; }
     [Column("name")]
     public string? Name { get; set; }
+
     [Column("user_id")]
-    public string? UserId { get; set; }
+    public int? OwnerId { get; set; }
+    public User? Owner { get; set; }
 
     public ICollection<DeviceRecord> Records { get; set; } = [];
 }

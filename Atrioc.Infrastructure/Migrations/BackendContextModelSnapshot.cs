@@ -41,6 +41,16 @@ namespace Atrioc.Infrastructure.Migrations
                         .HasColumnName("api_key")
                         .HasDefaultValueSql("encode(gen_random_bytes(32), 'hex')");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<float?>("LastBatteryLevel")
                         .HasColumnType("NUMERIC(5,2)")
                         .HasColumnName("last_battery_level");
@@ -54,7 +64,7 @@ namespace Atrioc.Infrastructure.Migrations
                         .HasColumnName("last_time_seen");
 
                     b.Property<Point>("Location")
-                        .HasColumnType("geometry(Point, 4326)")
+                        .HasColumnType("geography(Point, 4326)")
                         .HasColumnName("location");
 
                     b.Property<string>("Name")
@@ -62,24 +72,34 @@ namespace Atrioc.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
                     b.Property<string>("SerialNumber")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("serial_number");
 
-                    b.Property<string>("UserId")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("user_id");
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("NOW()");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ApiKey")
                         .IsUnique();
 
+                    b.HasIndex("DeletedAt")
+                        .HasFilter("deleted_at IS NULL");
+
                     b.HasIndex("Location");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "GIST");
+
+                    b.HasIndex("OwnerId");
 
                     b.HasIndex("SerialNumber")
                         .IsUnique();
@@ -113,9 +133,73 @@ namespace Atrioc.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeviceId");
+                    b.HasIndex("DeviceId", "Timestamp")
+                        .IsDescending(false, true);
 
                     b.ToTable("device_records");
+                });
+
+            modelBuilder.Entity("Atrioc.Infrastructure.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Auth0Sub")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("auth0_sub");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PictureUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("picture_url");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Auth0Sub")
+                        .IsUnique();
+
+                    b.HasIndex("DeletedAt")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("users");
+                });
+
+            modelBuilder.Entity("Atrioc.Infrastructure.Device", b =>
+                {
+                    b.HasOne("Atrioc.Infrastructure.User", "Owner")
+                        .WithMany("OwnedDevices")
+                        .HasForeignKey("OwnerId");
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("Atrioc.Infrastructure.DeviceRecord", b =>
@@ -132,6 +216,11 @@ namespace Atrioc.Infrastructure.Migrations
             modelBuilder.Entity("Atrioc.Infrastructure.Device", b =>
                 {
                     b.Navigation("Records");
+                });
+
+            modelBuilder.Entity("Atrioc.Infrastructure.User", b =>
+                {
+                    b.Navigation("OwnedDevices");
                 });
 #pragma warning restore 612, 618
         }

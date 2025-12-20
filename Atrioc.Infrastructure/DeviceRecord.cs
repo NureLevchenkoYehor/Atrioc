@@ -13,6 +13,6 @@ public class DeviceRecord
     public DateTimeOffset Timestamp { get; set; }
 
     [Column("device_id")]
-    public int DeviceId { get; set; }
-    public required Device Device { get; set; }
+    public required int DeviceId { get; set; }
+    public Device Device { get; set; } = null!;
 }

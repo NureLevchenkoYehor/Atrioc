@@ -2,7 +2,7 @@
 
 namespace Atrioc.Api.Dtos;
 
-public record RecordDetailDto
+public record DeviceRecordDto
 {
     [JsonPropertyName("record_id")]
     public int Id { get; init; }
