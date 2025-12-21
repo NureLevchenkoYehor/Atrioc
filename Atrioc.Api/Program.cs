@@ -4,9 +4,12 @@ using Atrioc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 using Npgsql;
+using System.Linq;
 
-const string DEVICES_URI = "api/v1/devices";
-const string USERS_URI = "api/v1/users";
+const string API_URI = "api/v1";
+const string DEVICES_URI = $"{API_URI}/devices";
+const string USERS_URI = $"{API_URI}/users";
+const string RECORDS_URI = $"{API_URI}/records";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -89,7 +92,7 @@ app.MapGet(DEVICES_URI, async (double? lon, double? lat, double? radius, Backend
 .Produces<List<DeviceDto>>(StatusCodes.Status200OK)
 .WithTags("Devices");
 
-app.MapGet(DEVICES_URI + "{id:int}", async (int id, BackendContext db) =>
+app.MapGet(DEVICES_URI + "/{id:int}", async (int id, BackendContext db) =>
 {
     var device = await db.Devices.Select(d => DtoMapper.FromDevice(d)).FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
@@ -99,7 +102,7 @@ app.MapGet(DEVICES_URI + "{id:int}", async (int id, BackendContext db) =>
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
-app.MapPut(DEVICES_URI + "{id:int}", async (int id, UpdateDeviceRequest request, BackendContext db) =>
+app.MapPut(DEVICES_URI + "/{id:int}", async (int id, UpdateDeviceRequest request, BackendContext db) =>
 {
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
@@ -117,7 +120,7 @@ app.MapPut(DEVICES_URI + "{id:int}", async (int id, UpdateDeviceRequest request,
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
-app.MapDelete(DEVICES_URI + "{id:int}", async (int id, BackendContext db) =>
+app.MapDelete(DEVICES_URI + "/{id:int}", async (int id, BackendContext db) =>
 {
     await db.Devices.Where(d => d.Id == id).ExecuteDeleteAsync();
     return Results.NoContent();
@@ -125,7 +128,7 @@ app.MapDelete(DEVICES_URI + "{id:int}", async (int id, BackendContext db) =>
 .Produces(StatusCodes.Status204NoContent)
 .WithTags("Devices");
 
-app.MapPut(DEVICES_URI + "{id:int}/location", async (int id, UpdateDeviceLocationRequest request, BackendContext db) =>
+app.MapPut(DEVICES_URI + "/{id:int}/location", async (int id, UpdateDeviceLocationRequest request, BackendContext db) =>
 {
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
@@ -138,7 +141,7 @@ app.MapPut(DEVICES_URI + "{id:int}/location", async (int id, UpdateDeviceLocatio
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
-app.MapPut(DEVICES_URI + "{id:int}/owner", async (int id, BindDeviceRequest request, BackendContext db) =>
+app.MapPut(DEVICES_URI + "/{id:int}/owner", async (int id, BindDeviceRequest request, BackendContext db) =>
 {
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
@@ -162,7 +165,7 @@ app.MapPut(DEVICES_URI + "{id:int}/owner", async (int id, BindDeviceRequest requ
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
-app.MapDelete(DEVICES_URI + "{id:int}/owner", async (int id, BackendContext db) =>
+app.MapDelete(DEVICES_URI + "/{id:int}/owner", async (int id, BackendContext db) =>
 {
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
@@ -176,7 +179,7 @@ app.MapDelete(DEVICES_URI + "{id:int}/owner", async (int id, BackendContext db) 
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
-app.MapPost(DEVICES_URI + "{id:int}/state", async (int id, ReportDeviceStateRequest request, HttpRequest httpRequest, BackendContext db) =>
+app.MapPost(DEVICES_URI + "/{id:int}/state", async (int id, ReportDeviceStateRequest request, HttpRequest httpRequest, BackendContext db) =>
 {
     if (!httpRequest.Headers.TryGetValue("X-Api-Key", out var apiKeyFromHeader)) return Results.Unauthorized();
 
@@ -185,33 +188,35 @@ app.MapPost(DEVICES_URI + "{id:int}/state", async (int id, ReportDeviceStateRequ
 
     if (!device.ApiKey.Equals(apiKeyFromHeader)) return Results.Unauthorized();
 
-    device.LastBatteryLevel = request.BatteryLevel;
-    device.LastDecibelLevel = request.DecibelLevel;
-    device.LastSeen = request.Timestamp;
+    device.LastBatteryLevel = request.LastBatteryLevel;
+    device.LastDecibelLevel = request.LastDecibelLevel;
+    device.LastSeen = request.LastRecordedAt;
 
-    var record = new DeviceRecord() 
-    { 
-        DeviceId = id,
-        Timestamp = request.Timestamp,
-        DecibelLevel = request.DecibelLevel,
-    };
-    db.DeviceRecords.Add(record);
+    var records = request.DeviceRecords.Select(r => new DeviceRecord()
+    {
+        DeviceId = device.Id,
+        Timestamp = r.Timestamp,
+        DecibelLevel = r.DecibelLevel,
+    });
+
+    db.DeviceRecords.AddRange(records);
 
     await db.SaveChangesAsync();
 
-    return Results.Ok(new DeviceRecordDto()
+    return Results.Ok(records.Select(r => new DeviceRecordDto()
     {
-        Id = id,
-        DecibelLevel = record.DecibelLevel,
-        Timestamp = record.Timestamp,
-    });
+        Id = r.Id,
+        DeviceId = r.Id,
+        DecibelLevel = r.DecibelLevel,
+        Timestamp = r.Timestamp,
+    }));
 })
-.Produces<DeviceRecordDto>(StatusCodes.Status200OK)
+.Produces<List<DeviceRecordDto>>(StatusCodes.Status200OK)
 .Produces(StatusCodes.Status401Unauthorized)
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
-app.MapGet(DEVICES_URI + "{id:int}/records", async (int id, BackendContext db) =>
+app.MapGet(DEVICES_URI + "/{id:int}/records", async (int id, int? limit, BackendContext db) =>
 {
     var deviceExists = await db.Devices.AnyAsync(d => d.Id == id);
     if (!deviceExists) return Results.NotFound();
@@ -220,9 +225,12 @@ app.MapGet(DEVICES_URI + "{id:int}/records", async (int id, BackendContext db) =
     .Select(r => new DeviceRecordDto
     {
         Id = r.Id,
+        DeviceId = r.DeviceId,
         DecibelLevel = r.DecibelLevel,
         Timestamp = r.Timestamp
     })
+    .OrderByDescending(dr => dr.Timestamp)
+    .Take(limit ?? 50)
     .ToListAsync();
 
     return Results.Ok(records);
@@ -230,6 +238,22 @@ app.MapGet(DEVICES_URI + "{id:int}/records", async (int id, BackendContext db) =
 .Produces<List<DeviceRecordDto>>(StatusCodes.Status200OK)
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
+
+app.MapGet(RECORDS_URI, async (int? limit, BackendContext db) =>
+{
+    return await db.DeviceRecords.Select(dr => new DeviceRecordDto()
+    {
+        Id = dr.Id,
+        DeviceId = dr.DeviceId,
+        DecibelLevel = dr.DecibelLevel,
+        Timestamp = dr.Timestamp
+    })
+    .OrderByDescending(dr => dr.Timestamp)
+    .Take(limit ?? 50)
+    .ToListAsync();
+})
+.Produces<List<DeviceRecordDto>>(StatusCodes.Status200OK)
+.WithTags("Device records");
 
 app.MapPost(USERS_URI, async (CreateUserRequest request, BackendContext db) =>
 {
@@ -272,7 +296,7 @@ app.MapGet(USERS_URI, async (BackendContext db) =>
 .Produces<List<UserDto>>(StatusCodes.Status200OK)
 .WithTags("Users");
 
-app.MapGet(USERS_URI + "{id:int}", async (int id, BackendContext db) =>
+app.MapGet(USERS_URI + "/{id:int}", async (int id, BackendContext db) =>
 {
     var user = await db.Users.Select(u => new UserDto()
     {
@@ -291,7 +315,7 @@ app.MapGet(USERS_URI + "{id:int}", async (int id, BackendContext db) =>
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Users");
 
-app.MapDelete(USERS_URI + "{id:int}", async (int id, BackendContext db) =>
+app.MapDelete(USERS_URI + "/{id:int}", async (int id, BackendContext db) =>
 {
     await db.Users.Where(u => u.Id == id).ExecuteDeleteAsync();
     return Results.NoContent();
