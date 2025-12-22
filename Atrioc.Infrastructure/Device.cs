@@ -14,10 +14,12 @@ public class Device : BaseEntity
     public Point? Location { get; set; }
     [Column("last_battery_level", TypeName = "NUMERIC(5,2)")]
     public float? LastBatteryLevel { get; set; }
-    [Column("last_decibel_level")]
-    public double? LastDecibelLevel { get; set; }
-    [Column("last_time_seen")]
-    public DateTimeOffset? LastSeen { get; set; }
+    [Column("last_average_decibel_level")]
+    public double? LastAverageDecibelLevel { get; set; }
+    [Column("last_max_decibel_level")]
+    public double? LastMaxDecibelLevel { get; set; }
+    [Column("last_seen_at")]
+    public DateTimeOffset? LastSeenAt { get; set; }
     [Column("name")]
     public string? Name { get; set; }
 

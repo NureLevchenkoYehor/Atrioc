@@ -7,10 +7,12 @@ public class DeviceRecord
 {
     [Column("id")]
     public int Id { get; set; }
-    [Column("decibel_level")]
-    public double DecibelLevel { get; set; }
+    [Column("average_decibel_level")]
+    public required double AverageDecibelLevel { get; set; }
+    [Column("max_decibel_level")]
+    public required double MaxDecibelLevel { get; set; }
     [Column("timestamp")]
-    public DateTimeOffset Timestamp { get; set; }
+    public required DateTimeOffset Timestamp { get; set; }
 
     [Column("device_id")]
     public required int DeviceId { get; set; }

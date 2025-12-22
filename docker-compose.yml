@@ -1,0 +1,35 @@
+services:
+    db:
+        image: postgis/postgis:17-3.5
+        container_name: atrioc-db
+        environment:
+            POSTGRES_DB: atrioc
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+        ports:
+            - "5432:5432"
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+    api:
+        build:
+            context: .
+            dockerfile: Atrioc.Api/Dockerfile
+        container_name: atrioc-api
+        depends_on:
+            db:
+                condition: service_healthy
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ASPNETCORE_URLS: http://+:8080
+            ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=atrioc;Username=postgres;Password=postgres
+        ports:
+            - "8080:8080"
+
+volumes:
+    pgdata:

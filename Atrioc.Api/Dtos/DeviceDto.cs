@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace Atrioc.Api.Dtos;
 
@@ -14,8 +15,10 @@ public record DeviceDto : AuditDto
     public LocationDto? Location { get; init; }
     [JsonPropertyName("last_battery_level")]
     public float? LastBatteryLevel { get; init; }
-    [JsonPropertyName("last_decibel_level")]
-    public double? LastDecibelLevel { get; init; }
+    [Column("last_average_decibel_level")]
+    public double? LastAverageDecibelLevel { get; set; }
+    [Column("last_max_decibel_level")]
+    public double? LastMaxDecibelLevel { get; set; }
     [JsonPropertyName("last_seen_at")]
     public DateTimeOffset? LastSeenAt { get; init; }
     [JsonPropertyName("owner_id")]

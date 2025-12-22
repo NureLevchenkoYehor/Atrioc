@@ -51,17 +51,21 @@ namespace Atrioc.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<double?>("LastAverageDecibelLevel")
+                        .HasColumnType("double precision")
+                        .HasColumnName("last_average_decibel_level");
+
                     b.Property<float?>("LastBatteryLevel")
                         .HasColumnType("NUMERIC(5,2)")
                         .HasColumnName("last_battery_level");
 
-                    b.Property<double?>("LastDecibelLevel")
+                    b.Property<double?>("LastMaxDecibelLevel")
                         .HasColumnType("double precision")
-                        .HasColumnName("last_decibel_level");
+                        .HasColumnName("last_max_decibel_level");
 
-                    b.Property<DateTimeOffset?>("LastSeen")
+                    b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_time_seen");
+                        .HasColumnName("last_seen_at");
 
                     b.Property<Point>("Location")
                         .HasColumnType("geography(Point, 4326)")
@@ -119,13 +123,17 @@ namespace Atrioc.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<double>("DecibelLevel")
+                    b.Property<double>("AverageDecibelLevel")
                         .HasColumnType("double precision")
-                        .HasColumnName("decibel_level");
+                        .HasColumnName("average_decibel_level");
 
                     b.Property<int>("DeviceId")
                         .HasColumnType("integer")
                         .HasColumnName("device_id");
+
+                    b.Property<double>("MaxDecibelLevel")
+                        .HasColumnType("double precision")
+                        .HasColumnName("max_decibel_level");
 
                     b.Property<DateTimeOffset>("Timestamp")
                         .HasColumnType("timestamp with time zone")

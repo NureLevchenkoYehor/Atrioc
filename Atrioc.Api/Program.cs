@@ -4,12 +4,12 @@ using Atrioc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 using Npgsql;
-using System.Linq;
 
 const string API_URI = "api/v1";
 const string DEVICES_URI = $"{API_URI}/devices";
 const string USERS_URI = $"{API_URI}/users";
 const string RECORDS_URI = $"{API_URI}/records";
+const string REPORTS_URI = $"{API_URI}/reports";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -77,7 +77,9 @@ app.MapGet(DEVICES_URI, async (double? lon, double? lat, double? radius, Backend
 
     if (lat.HasValue && lon.HasValue && radius.HasValue)
     {
-        if (radius.Value <= 0) return Results.BadRequest("Radius must be greater than 0");
+        if (lat.Value < -90 || lat.Value > 90) return Results.BadRequest("Latitude degrees value must be in range [-90, +90]");
+        if (lon.Value < -180 || lon.Value > 180) return Results.BadRequest("Longitude degrees value must be in range [-180, +180]");
+        if (radius.Value <= 0 || radius.Value < 20_020_000) return Results.BadRequest("Radius must be in range (0, 20020000] meters");
 
         var point = new Point(lon.Value, lat.Value) { SRID = 4326 };
         query = query
@@ -104,14 +106,18 @@ app.MapGet(DEVICES_URI + "/{id:int}", async (int id, BackendContext db) =>
 
 app.MapPut(DEVICES_URI + "/{id:int}", async (int id, UpdateDeviceRequest request, BackendContext db) =>
 {
+    if (request.LastBatteryLevel < 0 || request.LastBatteryLevel > 100) 
+        return Results.BadRequest("Battery level must be in range [0, 100]");
+
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
     device.SerialNumber = request.SerialNumber;
-    device.Name = request.Name;
+    device.Name = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name;
     device.Location = request.Location;
     device.LastBatteryLevel = request.LastBatteryLevel;
-    device.LastDecibelLevel = request.LastDecibelLevel;
-    device.LastSeen = request.LastSeenAt;
+    device.LastAverageDecibelLevel = request.LastAverageDecibelLevel;
+    device.LastMaxDecibelLevel = request.LastMaxDecibelLevel;
+    device.LastSeenAt = request.LastSeenAt;
     device.OwnerId = request.OwnerId;
     await db.SaveChangesAsync();
     return Results.Ok(DtoMapper.FromDevice(device));
@@ -146,9 +152,9 @@ app.MapPut(DEVICES_URI + "/{id:int}/owner", async (int id, BindDeviceRequest req
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
     if (device == null) return Results.NotFound();
     if (device.OwnerId != null) return Results.Conflict("Device already claimed");
-    if (device.SerialNumber != request.SerialNumber) return Results.BadRequest();
+    if (device.SerialNumber != request.SerialNumber) return Results.Unauthorized();
     
-    // TODO(saloway): id should be recieved from the auth header
+    // TODO(saloway): id should be recieved from the auth header when Auth0 is added
     var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId);
     if (user == null) return Results.BadRequest();
 
@@ -181,6 +187,9 @@ app.MapDelete(DEVICES_URI + "/{id:int}/owner", async (int id, BackendContext db)
 
 app.MapPost(DEVICES_URI + "/{id:int}/state", async (int id, ReportDeviceStateRequest request, HttpRequest httpRequest, BackendContext db) =>
 {
+    if (request.LastBatteryLevel < 0 || request.LastBatteryLevel > 100)
+        return Results.BadRequest("Battery level must be in range [0, 100]");
+
     if (!httpRequest.Headers.TryGetValue("X-Api-Key", out var apiKeyFromHeader)) return Results.Unauthorized();
 
     var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
@@ -189,14 +198,16 @@ app.MapPost(DEVICES_URI + "/{id:int}/state", async (int id, ReportDeviceStateReq
     if (!device.ApiKey.Equals(apiKeyFromHeader)) return Results.Unauthorized();
 
     device.LastBatteryLevel = request.LastBatteryLevel;
-    device.LastDecibelLevel = request.LastDecibelLevel;
-    device.LastSeen = request.LastRecordedAt;
+    device.LastAverageDecibelLevel = request.LastAverageDecibelLevel;
+    device.LastMaxDecibelLevel = request.LastMaxDecibelLevel;
+    device.LastSeenAt = request.LastRecordedAt;
 
     var records = request.DeviceRecords.Select(r => new DeviceRecord()
     {
         DeviceId = device.Id,
         Timestamp = r.Timestamp,
-        DecibelLevel = r.DecibelLevel,
+        AverageDecibelLevel = r.AverageDecibelLevel,
+        MaxDecibelLevel = r.MaxDecibelLevel
     });
 
     db.DeviceRecords.AddRange(records);
@@ -207,7 +218,8 @@ app.MapPost(DEVICES_URI + "/{id:int}/state", async (int id, ReportDeviceStateReq
     {
         Id = r.Id,
         DeviceId = r.Id,
-        DecibelLevel = r.DecibelLevel,
+        AverageDecibelLevel = r.AverageDecibelLevel,
+        MaxDecibelLevel = r.MaxDecibelLevel,
         Timestamp = r.Timestamp,
     }));
 })
@@ -226,8 +238,9 @@ app.MapGet(DEVICES_URI + "/{id:int}/records", async (int id, int? limit, Backend
     {
         Id = r.Id,
         DeviceId = r.DeviceId,
-        DecibelLevel = r.DecibelLevel,
-        Timestamp = r.Timestamp
+        AverageDecibelLevel = r.AverageDecibelLevel,
+        MaxDecibelLevel = r.MaxDecibelLevel,
+        Timestamp = r.Timestamp,
     })
     .OrderByDescending(dr => dr.Timestamp)
     .Take(limit ?? 50)
@@ -239,13 +252,15 @@ app.MapGet(DEVICES_URI + "/{id:int}/records", async (int id, int? limit, Backend
 .Produces(StatusCodes.Status404NotFound)
 .WithTags("Devices");
 
+
 app.MapGet(RECORDS_URI, async (int? limit, BackendContext db) =>
 {
     return await db.DeviceRecords.Select(dr => new DeviceRecordDto()
     {
         Id = dr.Id,
         DeviceId = dr.DeviceId,
-        DecibelLevel = dr.DecibelLevel,
+        AverageDecibelLevel = dr.AverageDecibelLevel,
+        MaxDecibelLevel = dr.MaxDecibelLevel,
         Timestamp = dr.Timestamp
     })
     .OrderByDescending(dr => dr.Timestamp)
@@ -322,5 +337,76 @@ app.MapDelete(USERS_URI + "/{id:int}", async (int id, BackendContext db) =>
 })
 .Produces(StatusCodes.Status204NoContent)
 .WithTags("Users");
+
+
+app.MapGet(REPORTS_URI + "/devices/{id:int}/summary", async (int id, DateTimeOffset? from, DateTimeOffset? to, BackendContext db) =>
+{
+    var device = await db.Devices
+        .Include(d => d.Owner)
+        .FirstOrDefaultAsync(d => d.Id == id);
+
+    if (device == null) return Results.NotFound();
+
+    var start = from ?? DateTimeOffset.UtcNow.AddDays(-7);
+    var end = to ?? DateTimeOffset.UtcNow;
+
+    if (end < start) return Results.BadRequest("Time 'from' must precede time 'to'");
+
+    var recordsQuery = db.DeviceRecords
+        .Where(r => r.DeviceId == id && r.Timestamp >= start && r.Timestamp <= end);
+
+    var report = new ReportDto()
+    {
+        DeviceInfo = new DeviceDto()
+        {
+            Id = device.Id,
+            SerialNumber = device.SerialNumber,
+            Name = device.Name,
+            LastBatteryLevel = device.LastBatteryLevel,
+            LastMaxDecibelLevel = device.LastMaxDecibelLevel,
+            LastAverageDecibelLevel = device.LastAverageDecibelLevel,
+            LastSeenAt = device.LastSeenAt,
+            CreatedAt = device.CreatedAt,
+            UpdatedAt = device.UpdatedAt
+        },
+        Metrics = await recordsQuery
+            .GroupBy(_ => 1)
+            .Select(g => new MetricsDto()
+            {
+                RangeStart = start,
+                RangeEnd = end,
+                OverallAverageDecibel = g.Average(r => r.AverageDecibelLevel),
+                PeakDecibelObserved = g.Max(r => r.MaxDecibelLevel),
+                TotalDataPoints = g.Count()
+            })
+            .FirstOrDefaultAsync()
+    };
+
+    return Results.Ok(report);
+})
+.Produces<ReportDto>(StatusCodes.Status200OK)
+.Produces(StatusCodes.Status404NotFound)
+.WithTags("Reports");
+
+const int maxRetries = 10;
+var delay = TimeSpan.FromSeconds(3);
+
+for (int attempt = 1; attempt <= maxRetries; attempt++)
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BackendContext>();
+        db.Database.Migrate();
+        break;
+    }
+    catch when (attempt < maxRetries)
+    {
+        Console.WriteLine(
+            $"DB not ready (attempt {attempt}/{maxRetries}). Retrying in {delay.TotalSeconds}s...");
+        Thread.Sleep(delay);
+    }
+}
+
 
 app.Run();

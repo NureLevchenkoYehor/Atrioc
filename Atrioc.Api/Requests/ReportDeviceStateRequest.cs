@@ -6,8 +6,11 @@ namespace Atrioc.Api.Requests;
 public record ReportDeviceStateRequest
 {
     [Required]
-    [JsonPropertyName("last_decibel_level")]
-    public required double LastDecibelLevel { get; init; }
+    [JsonPropertyName("last_average_decibel_level")]
+    public required double LastAverageDecibelLevel { get; init; }
+    [Required]
+    [JsonPropertyName("last_max_decibel_level")]
+    public required double LastMaxDecibelLevel { get; init; }
     [Required]
     [JsonPropertyName("last_battery_level")]
     public required float LastBatteryLevel { get; set; }

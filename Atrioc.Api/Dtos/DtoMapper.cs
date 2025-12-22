@@ -13,8 +13,9 @@ public static class DtoMapper
         ApiKey = device.ApiKey,
         DeletedAt = device.DeletedAt,
         LastBatteryLevel = device.LastBatteryLevel,
-        LastDecibelLevel = device.LastDecibelLevel,
-        LastSeenAt = device.LastSeen,
+        LastAverageDecibelLevel = device.LastAverageDecibelLevel,
+        LastMaxDecibelLevel = device.LastMaxDecibelLevel,
+        LastSeenAt = device.LastSeenAt,
         Location = device.Location,
         Name = device.Name,
         OwnerId = device.OwnerId

@@ -9,8 +9,11 @@ public record CreateDeviceRecordRequest
     [JsonPropertyName("device_id")]
     public required int DeviceId { get; init; }
     [Required]
-    [JsonPropertyName("decibel_level")]
-    public required double DecibelLevel { get; init; }
+    [JsonPropertyName("average_decibel_level")]
+    public required double AverageDecibelLevel { get; init; }
+    [Required]
+    [JsonPropertyName("max_decibel_level")]
+    public required double MaxDecibelLevel { get; init; }
     [Required]
     [JsonPropertyName("timestamp")]
     public required DateTimeOffset Timestamp { get; init; }

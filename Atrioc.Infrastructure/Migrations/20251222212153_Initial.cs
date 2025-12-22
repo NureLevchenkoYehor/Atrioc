@@ -46,8 +46,9 @@ namespace Atrioc.Infrastructure.Migrations
                     serial_number = table.Column<string>(type: "text", nullable: false),
                     location = table.Column<Point>(type: "geography(Point, 4326)", nullable: true),
                     last_battery_level = table.Column<float>(type: "numeric(5,2)", nullable: true),
-                    last_decibel_level = table.Column<double>(type: "double precision", nullable: true),
-                    last_time_seen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    last_average_decibel_level = table.Column<double>(type: "double precision", nullable: true),
+                    last_max_decibel_level = table.Column<double>(type: "double precision", nullable: true),
+                    last_seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     user_id = table.Column<int>(type: "integer", nullable: true),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "NOW()"),
@@ -71,7 +72,8 @@ namespace Atrioc.Infrastructure.Migrations
                 {
                     id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    decibel_level = table.Column<double>(type: "double precision", nullable: false),
+                    average_decibel_level = table.Column<double>(type: "double precision", nullable: false),
+                    max_decibel_level = table.Column<double>(type: "double precision", nullable: false),
                     timestamp = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     device_id = table.Column<int>(type: "integer", nullable: false)
                 },
